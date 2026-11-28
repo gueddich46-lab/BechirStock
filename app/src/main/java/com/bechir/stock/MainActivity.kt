@@ -362,7 +362,6 @@ class MainActivity : Activity() {
                 product.addView(button("✎ تعديل بيانات القطعة") { editItem(index) })
                 product.addView(button("📷 تعديل صورة القطعة") { editPhoto(index) })
                 if(remaining>0) product.addView(button("تسجيل بيع قطعة") { sell(index) })
-                product.addView(button("حذف عملية الشراء") { deletePurchase(index) }.apply { setTextColor(Color.rgb(255,100,100)) })
                 results.addView(product,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(12) })
             }
             if(shown==0) results.addView(txt(if(arr.length()==0) "لا توجد بضاعة مسجلة بعد." else "لا توجد نتائج مطابقة للبحث."))
@@ -377,28 +376,6 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent:android.widget.AdapterView<*>?) { refresh() }
         }
         refresh()
-    }
-
-    private fun deletePurchase(index:Int) {
-        val arr=items()
-        val item=arr.optJSONObject(index) ?: return
-        if(item.optInt("sold") != 0) {
-            AlertDialog.Builder(this).setTitle("لا يمكن حذف عملية الشراء").setMessage("توجد مبيعات مسجلة لهذه البضاعة. يمكنك تعديل بيانات الشراء دون فقدان سجل المبيعات.").setPositiveButton("حسنًا",null).show()
-            return
-        }
-        AlertDialog.Builder(this).setTitle("حذف عملية الشراء")
-            .setMessage("هل تريد حذف "+item.optString("name")+" نهائيًا من المخزون؟")
-            .setNegativeButton("إلغاء",null)
-            .setPositiveButton("حذف") { _, _ ->
-                val current=items()
-                val target=current.optJSONObject(index)
-                if(target != null && target.toString()==item.toString() && target.optInt("sold")==0) {
-                    current.remove(index)
-                    save(current)
-                    inventory()
-                    Toast.makeText(this,"تم حذف عملية الشراء",Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this,"تعذر الحذف حفاظًا على البيانات",Toast.LENGTH_LONG).show()
-            }.show()
     }
 
     private fun editItem(index:Int) {
