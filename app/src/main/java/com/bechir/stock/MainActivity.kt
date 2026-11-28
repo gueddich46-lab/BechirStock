@@ -1019,6 +1019,26 @@ class MainActivity : Activity() {
         root.addView(card("قيمة المخزون بالتكلفة","${fmt.format(cost)} د.ت"))
         root.addView(txt("البيانات المعروضة إجمالية منذ بدء الاستخدام. الرسوم البيانية والتصدير قيد التطوير.",13f,Color.LTGRAY))
     }
+    private fun deleteSale(itemIndex:Int, saleIndex:Int) {
+        val item=items().optJSONObject(itemIndex) ?: return
+        val record=item.optJSONArray("sales")?.optJSONObject(saleIndex) ?: return
+        AlertDialog.Builder(this).setTitle("حذف عملية البيع")
+            .setMessage("حذف بيع "+item.optString("name")+" بقيمة "+fmt.format(record.optDouble("price"))+" د.ت؟ ستعود قطعة واحدة إلى المخزون.")
+            .setNegativeButton("إلغاء",null)
+            .setPositiveButton("حذف") { _, _ ->
+                val fresh=items()
+                val current=fresh.optJSONObject(itemIndex)
+                val history=current?.optJSONArray("sales")
+                if(current != null && history != null && current.toString()==item.toString() && current.optInt("sold")>0 && history.optJSONObject(saleIndex)?.toString()==record.toString()) {
+                    history.remove(saleIndex)
+                    current.put("sold",current.optInt("sold")-1)
+                    save(fresh)
+                    sales()
+                    Toast.makeText(this,"تم حذف البيع وإرجاع القطعة للمخزون",Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this,"تعذر الحذف حفاظًا على البيانات",Toast.LENGTH_LONG).show()
+            }.show()
+    }
+
     private fun sales() {
         page("المبيعات والأرباح")
         val arr=items()
@@ -1040,7 +1060,20 @@ class MainActivity : Activity() {
             val history=item.optJSONArray("sales")
             if(history!=null) for(j in history.length()-1 downTo 0) {
                 val record=history.optJSONObject(j) ?: continue
-                panelView.addView(txt("${record.optString("date")}  •  ${fmt.format(record.optDouble("price"))} د.ت",13f,Color.LTGRAY))
+                val saleRow=LinearLayout(this).apply {
+                    orientation=LinearLayout.HORIZONTAL
+                    gravity=Gravity.CENTER_VERTICAL
+                }
+                saleRow.addView(txt("${record.optString("date")}  •  ${fmt.format(record.optDouble("price"))} د.ت",13f,Color.LTGRAY),LinearLayout.LayoutParams(0,-2,1f))
+                saleRow.addView(button("حذف") { deleteSale(i,j) }.apply {
+                    background=shape(Color.rgb(160,40,55),10)
+                    setTextColor(Color.WHITE)
+                    textSize=13f
+                    setPadding(0,0,0,0)
+                    minWidth=0
+                    minimumWidth=0
+                },LinearLayout.LayoutParams(dp(64),dp(44)))
+                panelView.addView(saleRow,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(5) })
             }
             root.addView(panelView,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(12) })
         }
