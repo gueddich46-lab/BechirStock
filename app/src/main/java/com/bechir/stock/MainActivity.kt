@@ -167,19 +167,19 @@ class MainActivity : Activity() {
         root.addView(txt("بشير ستوك", 19f).apply { gravity=Gravity.CENTER; setPadding(0,0,0,0) })
         root.addView(txt("إدارة تجارة الفريب الخاصة بي", 14f,Color.rgb(197,186,215)).apply { gravity=Gravity.CENTER })
         val arr = items()
-        var stock = 0; var sold = 0; var cost = 0.0; var revenue = 0.0; var profit = 0.0; var expectedProfit = 0.0
+        var stock = 0; var sold = 0; var cost = 0.0; var revenue = 0.0; var profit = 0.0; var expectedProfit = 0.0; var unknownPrice = false
         for (i in 0 until arr.length()) {
             val it = arr.getJSONObject(i)
             val quantity = it.optInt("quantity", 1); val soldQty = it.optInt("sold", 0)
             val unitCost = it.optDouble("cost", 0.0); val sale = it.optDouble("sale", 0.0)
             stock += quantity - soldQty; sold += soldQty; cost += (quantity - soldQty) * unitCost
-            expectedProfit += (quantity - soldQty) * (sale - unitCost)
+            if (quantity > soldQty) { if (sale > 0) expectedProfit += (quantity - soldQty) * (sale - unitCost) else unknownPrice = true }
             revenue += revenueFor(it); profit += revenueFor(it) - soldQty*unitCost
         }
         root.addView(txt("ملخص تجارتك", 16f, accent))
         rowCards("الربح المحقق" to "${fmt.format(profit)} د.ت", "المبيعات" to "$sold قطعة",true)
         rowCards("المخزون" to "$stock قطعة", "قيمة المخزون" to "${fmt.format(cost)} د.ت")
-        rowCards("الربح المتوقع للمخزون" to "${fmt.format(expectedProfit)} د.ت", "إجمالي المبيعات" to "${fmt.format(revenue)} د.ت")
+        rowCards("الربح المتوقع للمخزون" to (if (unknownPrice) "سعر البيع غير محدد" else "${fmt.format(expectedProfit)} د.ت"), "إجمالي المبيعات" to "${fmt.format(revenue)} د.ت")
         menu()
         root.addView(button("QR Code • مشاركة التطبيق") { shareAppQr() },LinearLayout.LayoutParams(-1,dp(50)).apply { bottomMargin=dp(12) })
         val backupCard=LinearLayout(this).apply {
@@ -362,6 +362,7 @@ class MainActivity : Activity() {
                 product.addView(button("✎ تعديل بيانات القطعة") { editItem(index) })
                 product.addView(button("📷 تعديل صورة القطعة") { editPhoto(index) })
                 if(remaining>0) product.addView(button("تسجيل بيع قطعة") { sell(index) })
+                if(sold==0) product.addView(button("حذف عملية الشراء") { deletePurchase(index) }.apply { setTextColor(Color.rgb(255,100,100)) })
                 results.addView(product,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(12) })
             }
             if(shown==0) results.addView(txt(if(arr.length()==0) "لا توجد بضاعة مسجلة بعد." else "لا توجد نتائج مطابقة للبحث."))
@@ -376,6 +377,25 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent:android.widget.AdapterView<*>?) { refresh() }
         }
         refresh()
+    }
+
+    private fun deletePurchase(index:Int) {
+        val arr=items()
+        val item=arr.optJSONObject(index) ?: return
+        if(item.optInt("sold") != 0) return
+        AlertDialog.Builder(this).setTitle("حذف عملية الشراء")
+            .setMessage("هل تريد حذف "+item.optString("name")+" نهائيًا من المخزون؟")
+            .setNegativeButton("إلغاء",null)
+            .setPositiveButton("حذف") { _, _ ->
+                val current=items()
+                val target=current.optJSONObject(index)
+                if(target != null && target.toString()==item.toString() && target.optInt("sold")==0) {
+                    current.remove(index)
+                    save(current)
+                    inventory()
+                    Toast.makeText(this,"تم حذف عملية الشراء",Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this,"تعذر الحذف حفاظًا على البيانات",Toast.LENGTH_LONG).show()
+            }.show()
     }
 
     private fun editItem(index:Int) {
