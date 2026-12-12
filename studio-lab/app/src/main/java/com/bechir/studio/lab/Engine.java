@@ -6,11 +6,12 @@ import java.io.*;
 import java.nio.*;
 import java.util.*;
 final class Engine implements AutoCloseable {
- static final int S=512;
- static final String MODEL="birefnet-lite-512.onnx";
+ final int S;
+ final String MODEL;
  private OrtSession session;
  private final OrtEnvironment env=OrtEnvironment.getEnvironment();
- Engine(Context ctx) throws Exception {
+ Engine(Context ctx,int size) throws Exception {
+  S=size;MODEL="birefnet-lite-"+size+".onnx";
   File f=new File(ctx.getFilesDir(),MODEL);
   long expected;
   try(android.content.res.AssetFileDescriptor a=ctx.getAssets().openFd(MODEL)){expected=a.getLength();}
@@ -20,7 +21,7 @@ final class Engine implements AutoCloseable {
    if(tmp.length()!=expected||!tmp.renameTo(f))throw new IOException("Model copy incomplete");
   }
   try(OrtSession.SessionOptions o=new OrtSession.SessionOptions()){
-   o.setIntraOpNumThreads(2);o.setInterOpNumThreads(1);o.setMemoryPatternOptimization(false);o.setCPUArenaAllocator(false);
+   o.setIntraOpNumThreads(3);o.setInterOpNumThreads(1);o.setMemoryPatternOptimization(false);o.setCPUArenaAllocator(false);
    session=env.createSession(f.getAbsolutePath(),o);
   }
   if(!session.getInputNames().contains("input_image")||!session.getOutputNames().contains("output_image")){close();throw new IOException("Unexpected model signature");}
@@ -28,7 +29,7 @@ final class Engine implements AutoCloseable {
  Bitmap isolate(Bitmap src) throws Exception {
   Bitmap scaled=Bitmap.createScaledBitmap(src,S,S,true);
   int[] px=new int[S*S];scaled.getPixels(px,0,S,0,0,S,S);if(scaled!=src)scaled.recycle();
-  FloatBuffer input=FloatBuffer.allocate(3*S*S);
+  FloatBuffer input=ByteBuffer.allocateDirect(3*S*S*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
   float[] mean={.485f,.456f,.406f},std={.229f,.224f,.225f};
   for(int c=0;c<3;c++)for(int p:px)input.put((((p>>(16-8*c))&255)/255f-mean[c])/std[c]);
   input.rewind();
