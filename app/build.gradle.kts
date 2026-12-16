@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
  namespace = "com.bechir.stock"
  compileSdk = 35
- defaultConfig { applicationId = "com.bechir.stock"; minSdk = 24; targetSdk = 35; versionCode = 3; versionName = "0.2.1" }
+ defaultConfig { applicationId = "com.bechir.stock"; minSdk = 24; targetSdk = 35; versionCode = 4; versionName = "0.2.2" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
 }
