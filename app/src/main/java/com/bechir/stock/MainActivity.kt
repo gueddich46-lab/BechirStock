@@ -149,7 +149,22 @@ class MainActivity : Activity() {
             nav.addView(item,LinearLayout.LayoutParams(0,dp(59),1f))
         }
         frame.addView(nav)
+        // Android 15+ enforces edge-to-edge for target SDK 35.
+        // Keep controls clear of system bars, cutouts and the on-screen keyboard.
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.setSystemBarsAppearance(0,
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+            frame.setOnApplyWindowInsetsListener { v, insets ->
+                val safe = insets.getInsets(android.view.WindowInsets.Type.systemBars() or
+                    android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+                v.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+                insets
+            }
+        }
         setContentView(frame)
+        if (android.os.Build.VERSION.SDK_INT >= 35) frame.requestApplyInsets()
         if (!title.contains("STOCK")) root.addView(txt(title, 23f))
     }
     private fun menu() {
